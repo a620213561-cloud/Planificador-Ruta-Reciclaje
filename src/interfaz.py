@@ -243,7 +243,11 @@ class AplicacionReciclaje(ctk.CTk):
         if nombre == "Rutas":
             self.mostrar_rutas()
             return
-
+        
+        if nombre == "Reportes":
+            self.mostrar_reportes()
+            return
+        
         # Eliminar el contenido actual de la pantalla
         for elemento in self.contenido.winfo_children():
             elemento.destroy()
@@ -689,6 +693,123 @@ class AplicacionReciclaje(ctk.CTk):
         self.mostrar_rutas()
 
         messagebox.showinfo("Ruta creada", ruta.describir())
+
+    def mostrar_reportes(self):
+        for elemento in self.contenido.winfo_children():
+            elemento.destroy()
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Reportes",
+            font=("Arial", 32, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", pady=(0, 10))
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Resumen de materiales por categoría y carga de rutas.",
+            font=("Arial", 16),
+            text_color="#64748B"
+        ).pack(anchor="w", pady=(0, 20))
+
+        # Tarjeta 1: Distribución por tipo de material
+        panel_cat = ctk.CTkFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_cat.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            panel_cat,
+            text="Distribución por tipo de material",
+            font=("Arial", 16, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", padx=20, pady=(15, 10))
+
+        total_kg = sum(m["objeto"].cantidad_kg for m in self.materiales)
+        categorias = ["Plástico", "Metal", "Papel", "Electrónico"]
+
+        if total_kg == 0:
+            ctk.CTkLabel(
+                panel_cat,
+                text="Aún no hay materiales registrados.",
+                font=("Arial", 13),
+                text_color="#64748B"
+            ).pack(anchor="w", padx=20, pady=(0, 15))
+        else:
+            for cat in categorias:
+                kg_cat = sum(
+                    m["objeto"].cantidad_kg
+                    for m in self.materiales
+                    if m["objeto"].tipo_material() == cat
+                )
+                proporcion = kg_cat / total_kg
+                porcentaje = proporcion * 100
+
+                fila = ctk.CTkFrame(panel_cat, fg_color="transparent")
+                fila.pack(fill="x", padx=20, pady=6)
+
+                ctk.CTkLabel(
+                    fila,
+                    text=f"{cat}: {kg_cat:.2f} kg ({porcentaje:.1f}%)",
+                    font=("Arial", 13),
+                    text_color="#334155"
+                ).pack(anchor="w")
+
+                barra = ctk.CTkProgressBar(
+                    fila,
+                    progress_color="#007A43",
+                    fg_color="#E2E8F0",
+                    height=12
+                )
+                barra.pack(fill="x", pady=(4, 4))
+                barra.set(proporcion)
+
+            ctk.CTkLabel(
+                panel_cat,
+                text=f"Total acumulado: {total_kg:.2f} kg",
+                font=("Arial", 13, "bold"),
+                text_color="#087A53"
+            ).pack(anchor="e", padx=20, pady=(8, 15))
+
+        # Tarjeta 2: Resumen de rutas
+        panel_rutas = ctk.CTkFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_rutas.pack(fill="x")
+
+        ctk.CTkLabel(
+            panel_rutas,
+            text="Resumen de rutas generadas",
+            font=("Arial", 16, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", padx=20, pady=(15, 10))
+
+        if not self.rutas:
+            ctk.CTkLabel(
+                panel_rutas,
+                text="Aún no hay rutas creadas.",
+                font=("Arial", 13),
+                text_color="#64748B"
+            ).pack(anchor="w", padx=20, pady=(0, 15))
+        else:
+            for ruta in self.rutas:
+                ctk.CTkLabel(
+                    panel_rutas,
+                    text=f"• {ruta.describir()}",
+                    font=("Arial", 13),
+                    text_color="#334155",
+                    wraplength=700,
+                    justify="left"
+                ).pack(anchor="w", padx=20, pady=(0, 8))
+            ctk.CTkLabel(panel_rutas, text="").pack(pady=2)
 if __name__ == "__main__":
     app = AplicacionReciclaje()
     app.mainloop()
