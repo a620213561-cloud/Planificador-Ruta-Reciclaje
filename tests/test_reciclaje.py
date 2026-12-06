@@ -110,3 +110,45 @@ def test_planificador_rechaza_punto_registrado_dos_veces():
 
     with pytest.raises(ValueError):
         planificador.registrar_punto(punto)
+
+def test_encapsulacion_valida_modificaciones_posteriores():
+    material = Plastico("Botellas PET", 10)
+    with pytest.raises(ValueError):
+        material.cantidad_kg = -5
+    with pytest.raises(ValueError):
+        material.nombre = "   "
+
+
+def test_encapsulacion_protege_lista_de_materiales():
+    punto = PuntoRecoleccion("P001", "Centro Norte", "CDMX")
+    punto.agregar_material(Plastico("PET", 10))
+    copia = punto.materiales
+    copia.clear()
+    assert len(punto.materiales) == 1
+
+
+def test_ruta_respeta_capacidad_maxima_vehiculo():
+    planificador = PlanificadorRutas()
+    p1 = PuntoRecoleccion("P001", "Centro Norte", "CDMX")
+    p1.agregar_material(Plastico("PET", 20))
+    p2 = PuntoRecoleccion("P002", "Parque Central", "CDMX")
+    p2.agregar_material(Metal("Latas", 15))
+    planificador.registrar_punto(p1)
+    planificador.registrar_punto(p2)
+
+    ruta = planificador.crear_ruta("Ruta Capacidad", ["P001", "P002"], capacidad_max_kg=40)
+    assert ruta.cantidad_total_kg() == 35
+    assert "Capacidad máx: 40 kg" in ruta.describir()
+
+
+def test_ruta_rechaza_exceso_de_capacidad_vehiculo():
+    planificador = PlanificadorRutas()
+    p1 = PuntoRecoleccion("P001", "Centro Norte", "CDMX")
+    p1.agregar_material(Plastico("PET", 30))
+    p2 = PuntoRecoleccion("P002", "Parque Central", "CDMX")
+    p2.agregar_material(Metal("Latas", 25))
+    planificador.registrar_punto(p1)
+    planificador.registrar_punto(p2)
+
+    with pytest.raises(ValueError):
+        planificador.crear_ruta("Ruta Sobrecargada", ["P001", "P002"], capacidad_max_kg=50)       
