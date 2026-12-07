@@ -587,7 +587,7 @@ class AplicacionReciclaje(ctk.CTk):
         )
         tabla.pack(fill="x", pady=(15, 10))
 
-        encabezados = ["Nombre", "Recorrido (orden)", "Puntos", "Carga total (kg)"]
+        encabezados = ["Nombre", "Recorrido (orden)", "Carga / Capacidad", "Acción"]
         for columna, texto in enumerate(encabezados):
             ctk.CTkLabel(
                 tabla,
@@ -599,13 +599,12 @@ class AplicacionReciclaje(ctk.CTk):
 
         for fila, ruta in enumerate(self.rutas, start=1):
             recorrido = " -> ".join(f"{p.codigo} ({p.nombre})" for p in ruta.puntos)
-            datos = [
-                ruta.nombre,
-                recorrido,
-                str(len(ruta.puntos)),
-                f"{ruta.cantidad_total_kg():g} kg"
-            ]
-            for columna, valor in enumerate(datos):
+            if ruta.capacidad_max_kg is not None:
+                carga_txt = f"{ruta.cantidad_total_kg():g} / {ruta.capacidad_max_kg:g} kg"
+            else:
+                carga_txt = f"{ruta.cantidad_total_kg():g} kg"
+
+            for columna, valor in enumerate([ruta.nombre, recorrido, carga_txt]):
                 ctk.CTkLabel(
                     tabla,
                     text=valor,
@@ -613,6 +612,119 @@ class AplicacionReciclaje(ctk.CTk):
                     text_color="#475569",
                     wraplength=220
                 ).grid(row=fila, column=columna, padx=12, pady=10, sticky="w")
+
+            ctk.CTkButton(
+                tabla,
+                text="Ver detalle",
+                width=100,
+                height=30,
+                fg_color="#E1F8EC",
+                hover_color="#C6F0DA",
+                text_color="#087A53",
+                font=("Arial", 12, "bold"),
+                command=lambda r=ruta: self.mostrar_detalle_ruta(r)
+            ).grid(row=fila, column=3, padx=12, pady=10, sticky="w")
+
+    def mostrar_detalle_ruta(self, ruta):
+        if not hasattr(self, "estado_paradas"):
+            self.estado_paradas = {}
+
+        for elemento in self.contenido.winfo_children():
+            elemento.destroy()
+
+        barra_sup = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        barra_sup.pack(fill="x", pady=(0, 10))
+
+        ctk.CTkButton(
+            barra_sup,
+            text="← Volver a rutas",
+            width=140,
+            height=34,
+            fg_color="#E2E8F0",
+            hover_color="#CBD5E1",
+            text_color="#1E293B",
+            font=("Arial", 13, "bold"),
+            command=self.mostrar_rutas
+        ).pack(side="left", padx=(0, 15))
+
+        ctk.CTkLabel(
+            barra_sup,
+            text=ruta.nombre,
+            font=("Arial", 28, "bold"),
+            text_color="#10201B"
+        ).pack(side="left")
+
+        info = f"Puntos: {len(ruta.puntos)}  |  Carga total: {ruta.cantidad_total_kg():g} kg"
+        if ruta.capacidad_max_kg is not None:
+            info += f"  |  Capacidad máx: {ruta.capacidad_max_kg:g} kg"
+
+        ctk.CTkLabel(
+            self.contenido,
+            text=info,
+            font=("Arial", 15),
+            text_color="#087A53"
+        ).pack(anchor="w", pady=(5, 20))
+
+        lista = ctk.CTkScrollableFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=12
+        )
+        lista.pack(fill="both", expand=True)
+
+        for indice, punto in enumerate(ruta.puntos, start=1):
+            clave = (ruta.nombre, punto.codigo)
+            completado = self.estado_paradas.get(clave, False)
+
+            fila = ctk.CTkFrame(lista, fg_color="#F8FAFC", corner_radius=10)
+            fila.pack(fill="x", padx=15, pady=8)
+
+            ctk.CTkLabel(
+                fila,
+                text=str(indice),
+                width=34,
+                height=34,
+                corner_radius=17,
+                fg_color="#007A43",
+                text_color="white",
+                font=("Arial", 14, "bold")
+            ).pack(side="left", padx=15, pady=15)
+
+            tipos = sorted(set(m.tipo_material() for m in punto.materiales))
+            resumen_mat = ", ".join(tipos) if tipos else "Sin materiales asignados"
+
+            texto_frame = ctk.CTkFrame(fila, fg_color="transparent")
+            texto_frame.pack(side="left", fill="x", expand=True, pady=10)
+
+            ctk.CTkLabel(
+                texto_frame,
+                text=f"{punto.codigo} - {punto.nombre} ({punto.ubicacion})",
+                font=("Arial", 15, "bold"),
+                text_color="#10201B"
+            ).pack(anchor="w")
+
+            ctk.CTkLabel(
+                texto_frame,
+                text=f"Recolectar: {resumen_mat}  •  {punto.cantidad_total_kg():g} kg",
+                font=("Arial", 13),
+                text_color="#64748B"
+            ).pack(anchor="w")
+
+            def alternar(c=clave, r=ruta):
+                self.estado_paradas[c] = not self.estado_paradas.get(c, False)
+                self.mostrar_detalle_ruta(r)
+
+            ctk.CTkButton(
+                fila,
+                text="Completado" if completado else "Pendiente",
+                width=115,
+                height=32,
+                fg_color="#DCFCE7" if completado else "#FEF3C7",
+                hover_color="#BBF7D0" if completado else "#FDE68A",
+                text_color="#166534" if completado else "#92400E",
+                font=("Arial", 12, "bold"),
+                command=alternar
+            ).pack(side="right", padx=15)
 
     def mostrar_formulario_ruta(self):
         from tkinter import messagebox
@@ -626,7 +738,7 @@ class AplicacionReciclaje(ctk.CTk):
 
         self.ventana_ruta = ctk.CTkToplevel(self)
         self.ventana_ruta.title("Crear nueva ruta")
-        self.ventana_ruta.geometry("460x460")
+        self.ventana_ruta.geometry("480x560")
         self.ventana_ruta.resizable(False, False)
         self.ventana_ruta.grab_set()
 
@@ -634,56 +746,85 @@ class AplicacionReciclaje(ctk.CTk):
             self.ventana_ruta,
             text="Crear nueva ruta",
             font=("Arial", 22, "bold")
-        ).pack(pady=(25, 15))
+        ).pack(pady=(20, 15))
 
         self.nombre_ruta = ctk.CTkEntry(
             self.ventana_ruta,
             placeholder_text="Nombre de la ruta (ejemplo: Ruta Sur)",
-            width=350
+            width=380
         )
-        self.nombre_ruta.pack(pady=10)
+        self.nombre_ruta.pack(pady=8)
 
-        self.codigos_ruta = ctk.CTkEntry(
+        self.capacidad_ruta = ctk.CTkEntry(
             self.ventana_ruta,
-            placeholder_text="Códigos en orden separados por coma (ej: P001, P002)",
-            width=350
+            placeholder_text="Capacidad máx. del vehículo en kg (opcional, ej: 500)",
+            width=380
         )
-        self.codigos_ruta.pack(pady=10)
+        self.capacidad_ruta.pack(pady=8)
 
-        disponibles = ", ".join(
-            f"{p.codigo} ({p.nombre})"
-            for p in self.planificador.puntos.values()
-        )
         ctk.CTkLabel(
             self.ventana_ruta,
-            text=f"Puntos disponibles: {disponibles}",
-            font=("Arial", 12),
-            text_color="#64748B",
-            wraplength=350
-        ).pack(pady=(5, 15))
+            text="Selecciona los puntos a incluir:",
+            font=("Arial", 13, "bold"),
+            text_color="#334155"
+        ).pack(anchor="w", padx=50, pady=(12, 5))
+
+        contenedor_checks = ctk.CTkScrollableFrame(
+            self.ventana_ruta,
+            width=360,
+            height=210,
+            fg_color="#F8FAFC"
+        )
+        contenedor_checks.pack(pady=5)
+
+        self.checks_ruta = []
+        for punto in self.planificador.puntos.values():
+            var = ctk.IntVar(value=0)
+            chk = ctk.CTkCheckBox(
+                contenedor_checks,
+                text=f"{punto.codigo} - {punto.nombre} ({punto.cantidad_total_kg():g} kg)",
+                variable=var,
+                font=("Arial", 13)
+            )
+            chk.pack(anchor="w", padx=10, pady=6)
+            self.checks_ruta.append((punto.codigo, var))
 
         ctk.CTkButton(
             self.ventana_ruta,
             text="Guardar ruta",
             fg_color="#007A43",
             hover_color="#005C32",
-            width=350,
+            width=380,
             height=45,
             command=self.guardar_ruta
-        ).pack(pady=15)
+        ).pack(pady=18)
 
     def guardar_ruta(self):
         from tkinter import messagebox
 
         nombre = self.nombre_ruta.get().strip()
         codigos = [
-            c.strip()
-            for c in self.codigos_ruta.get().split(",")
-            if c.strip()
+            codigo for codigo, var in self.checks_ruta if var.get() == 1
         ]
 
+        cap_texto = self.capacidad_ruta.get().strip()
+        capacidad = None
+        if cap_texto:
+            try:
+                capacidad = float(cap_texto.replace(",", "."))
+            except ValueError:
+                messagebox.showerror(
+                    "Error",
+                    "La capacidad máxima debe ser un número válido."
+                )
+                return
+
         try:
-            ruta = self.planificador.crear_ruta(nombre, codigos)
+            ruta = self.planificador.crear_ruta(
+                nombre,
+                codigos,
+                capacidad_max_kg=capacidad
+            )
         except ValueError as error:
             messagebox.showerror("Error", str(error))
             return
@@ -693,7 +834,6 @@ class AplicacionReciclaje(ctk.CTk):
         self.mostrar_rutas()
 
         messagebox.showinfo("Ruta creada", ruta.describir())
-
     def mostrar_reportes(self):
         for elemento in self.contenido.winfo_children():
             elemento.destroy()
