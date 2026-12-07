@@ -93,7 +93,9 @@ class AplicacionReciclaje(ctk.CTk):
         )
 
                 # Mostrar el Dashboard al iniciar la aplicación
-        self.mostrar_dashboard()
+        self.mostrar_dashboard() 
+
+        self.mostrar_login()
 
     def mostrar_dashboard(self):
                 # Limpiar el contenido anterior
@@ -254,6 +256,10 @@ class AplicacionReciclaje(ctk.CTk):
         
         if nombre == "Configuración":
             self.mostrar_configuracion()
+            return
+        
+        if nombre == "Materiales":
+            self.mostrar_materiales()
             return
         
         # Eliminar el contenido actual de la pantalla
@@ -686,7 +692,7 @@ class AplicacionReciclaje(ctk.CTk):
             "roma": (19.4194, -99.1627),
             "condesa": (19.4111, -99.1743),
         }
-        
+
         texto = f"{punto.nombre} {punto.ubicacion}".lower()
         for clave, coords in zonas_cdmx.items():
             if clave in texto:
@@ -1214,6 +1220,228 @@ class AplicacionReciclaje(ctk.CTk):
             font=("Arial", 13, "bold"),
             command=reiniciar_datos
         ).pack(side="left")
+
+
+    def mostrar_materiales(self, filtro="Todos"):
+        for elemento in self.contenido.winfo_children():
+            elemento.destroy()
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Materiales",
+            font=("Arial", 32, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", pady=(0, 8))
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Administra los materiales reciclables y sus cantidades en kilogramos.",
+            font=("Arial", 16),
+            text_color="#64748B"
+        ).pack(anchor="w")
+
+        # Barra de filtros + botón agregar
+        barra = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        barra.pack(fill="x", pady=(18, 12))
+
+        filtros_frame = ctk.CTkFrame(barra, fg_color="transparent")
+        filtros_frame.pack(side="left")
+
+        for categoria in ["Todos", "Plástico", "Metal", "Papel", "Electrónico"]:
+            activo = (categoria == filtro)
+            ctk.CTkButton(
+                filtros_frame,
+                text=categoria,
+                width=95,
+                height=36,
+                corner_radius=8,
+                fg_color="#007A43" if activo else "white",
+                hover_color="#005C32" if activo else "#E2E8F0",
+                text_color="white" if activo else "#334155",
+                border_width=0 if activo else 1,
+                border_color="#CBD5E1",
+                font=("Arial", 12, "bold" if activo else "normal"),
+                command=lambda c=categoria: self.mostrar_materiales(c)
+            ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            barra,
+            text="+ Agregar material",
+            font=("Arial", 14, "bold"),
+            fg_color="#007A43",
+            hover_color="#005C32",
+            height=40,
+            corner_radius=10,
+            command=self.mostrar_formulario_material
+        ).pack(side="right")
+
+        # Tabla filtrada
+        tabla = ctk.CTkFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=10
+        )
+        tabla.pack(fill="x", pady=(8, 10))
+
+        encabezados = ["Tipo", "Nombre", "Cantidad (kg)", "Descripción"]
+        for columna, texto in enumerate(encabezados):
+            ctk.CTkLabel(
+                tabla,
+                text=texto,
+                font=("Arial", 13, "bold"),
+                text_color="#10201B"
+            ).grid(row=0, column=columna, padx=12, pady=15, sticky="w")
+            tabla.grid_columnconfigure(columna, weight=1)
+
+        filtrados = [
+            m for m in self.materiales
+            if filtro == "Todos" or m["objeto"].tipo_material() == filtro
+        ]
+
+        for fila, material in enumerate(filtrados, start=1):
+            obj = material["objeto"]
+            datos = [
+                obj.tipo_material(),
+                obj.nombre,
+                f"{obj.cantidad_kg:g} kg",
+                material["descripcion"]
+            ]
+            for columna, valor in enumerate(datos):
+                ctk.CTkLabel(
+                    tabla,
+                    text=valor,
+                    font=("Arial", 12),
+                    text_color="#475569",
+                    wraplength=180
+                ).grid(row=fila, column=columna, padx=12, pady=10, sticky="w")  
+
+
+    def mostrar_login(self):
+        from tkinter import messagebox
+
+        self.pantalla_login = ctk.CTkFrame(self, fg_color="white", corner_radius=0)
+        self.pantalla_login.place(relx=0, rely=0, relwidth=1, relheight=1)
+
+        # Panel izquierdo verde (estilo mockup)
+        izq = ctk.CTkFrame(self.pantalla_login, fg_color="#063D2E", corner_radius=0)
+        izq.place(relx=0, rely=0, relwidth=0.46, relheight=1)
+
+        ctk.CTkLabel(
+            izq,
+            text="♻",
+            font=("Arial", 72, "bold"),
+            text_color="#4ADE80"
+        ).pack(anchor="w", padx=45, pady=(90, 10))
+
+        ctk.CTkLabel(
+            izq,
+            text="Un mejor\nmañana\nen ruta",
+            font=("Arial", 40, "bold"),
+            text_color="white",
+            justify="left"
+        ).pack(anchor="w", padx=45, pady=(0, 15))
+
+        ctk.CTkLabel(
+            izq,
+            text="Organiza, optimiza y da un mejor\ndestino a los residuos.",
+            font=("Arial", 16),
+            text_color="#D1FAE5",
+            justify="left"
+        ).pack(anchor="w", padx=45)
+
+        ctk.CTkLabel(
+            izq,
+            text="🌿 Ciudades más limpias, comunidades más fuertes.\nODS 12 • UVM Campus San Rafael",
+            font=("Arial", 13),
+            text_color="#A7F3D0",
+            justify="left"
+        ).pack(side="bottom", anchor="w", padx=45, pady=40)
+
+        # Panel derecho blanco (formulario)
+        der = ctk.CTkFrame(self.pantalla_login, fg_color="white", corner_radius=0)
+        der.place(relx=0.46, rely=0, relwidth=0.54, relheight=1)
+
+        caja = ctk.CTkFrame(der, fg_color="transparent")
+        caja.place(relx=0.5, rely=0.5, anchor="center")
+
+        ctk.CTkLabel(
+            caja,
+            text="♻",
+            font=("Arial", 54, "bold"),
+            text_color="#007A43"
+        ).pack(pady=(0, 8))
+
+        ctk.CTkLabel(
+            caja,
+            text="Planificador de\nRuta de Reciclaje",
+            font=("Arial", 28, "bold"),
+            text_color="#10201B"
+        ).pack(pady=(0, 6))
+
+        ctk.CTkLabel(
+            caja,
+            text="Inicia sesión para gestionar puntos, materiales y rutas.",
+            font=("Arial", 13),
+            text_color="#64748B"
+        ).pack(pady=(0, 25))
+
+        correo = ctk.CTkEntry(
+            caja,
+            placeholder_text="Correo electrónico (ej: rafael@uvm.edu.mx)",
+            width=340,
+            height=42
+        )
+        correo.pack(pady=8)
+
+        contrasena = ctk.CTkEntry(
+            caja,
+            placeholder_text="Contraseña",
+            show="•",
+            width=340,
+            height=42
+        )
+        contrasena.pack(pady=8)
+
+        def entrar():
+            if not correo.get().strip() or not contrasena.get().strip():
+                messagebox.showwarning(
+                    "Campos vacíos",
+                    "Ingresa un correo y contraseña para continuar."
+                )
+                return
+            self.pantalla_login.destroy()
+
+        ctk.CTkButton(
+            caja,
+            text="Iniciar sesión  →",
+            fg_color="#007A43",
+            hover_color="#005C32",
+            width=340,
+            height=45,
+            corner_radius=10,
+            font=("Arial", 15, "bold"),
+            command=entrar
+        ).pack(pady=(20, 12))
+
+        ctk.CTkButton(
+            caja,
+            text="Entrar directo como demostración",
+            fg_color="#F1F5F9",
+            hover_color="#E2E8F0",
+            text_color="#334155",
+            width=340,
+            height=38,
+            corner_radius=10,
+            font=("Arial", 13),
+            command=self.pantalla_login.destroy
+        ).pack(pady=(0, 15))
+
+        ctk.CTkLabel(
+            caja,
+            text="Acceso local de demostración (sin base de datos)",
+            font=("Arial", 11),
+            text_color="#94A3B8"
+        ).pack()                      
 
 if __name__ == "__main__":
     app = AplicacionReciclaje()
