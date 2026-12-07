@@ -248,6 +248,10 @@ class AplicacionReciclaje(ctk.CTk):
             self.mostrar_reportes()
             return
         
+        if nombre == "Configuración":
+            self.mostrar_configuracion()
+            return
+        
         # Eliminar el contenido actual de la pantalla
         for elemento in self.contenido.winfo_children():
             elemento.destroy()
@@ -950,6 +954,148 @@ class AplicacionReciclaje(ctk.CTk):
                     justify="left"
                 ).pack(anchor="w", padx=20, pady=(0, 8))
             ctk.CTkLabel(panel_rutas, text="").pack(pady=2)
+
+    def mostrar_configuracion(self):
+        from tkinter import messagebox
+
+        for elemento in self.contenido.winfo_children():
+            elemento.destroy()
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Configuración",
+            font=("Arial", 32, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", pady=(0, 10))
+
+        ctk.CTkLabel(
+            self.contenido,
+            text="Información del sistema y administración de datos temporales en memoria.",
+            font=("Arial", 16),
+            text_color="#64748B"
+        ).pack(anchor="w", pady=(0, 20))
+
+        # Tarjeta 1: Información del proyecto
+        panel_info = ctk.CTkFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_info.pack(fill="x", pady=(0, 20))
+
+        ctk.CTkLabel(
+            panel_info,
+            text="Acerca del proyecto",
+            font=("Arial", 16, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", padx=20, pady=(15, 8))
+
+        detalles = (
+            "Sistema: Planificador de Ruta de Reciclaje (ODS 12)\n"
+            "Institución: Universidad del Valle de México — Campus San Rafael\n"
+            "Almacenamiento: En memoria temporal (sin base de datos; se reinicia al cerrar)\n"
+            "Equipo: Rafael Béjar Domínguez, Alejandro Gabriel Valdés San Juan y Santiago Vázquez López"
+        )
+        ctk.CTkLabel(
+            panel_info,
+            text=detalles,
+            font=("Arial", 13),
+            text_color="#475569",
+            justify="left"
+        ).pack(anchor="w", padx=20, pady=(0, 15))
+
+        # Tarjeta 2: Acciones de demostración
+        panel_acc = ctk.CTkFrame(
+            self.contenido,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_acc.pack(fill="x")
+
+        ctk.CTkLabel(
+            panel_acc,
+            text="Herramientas de demostración",
+            font=("Arial", 16, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", padx=20, pady=(15, 10))
+
+        fila_botones = ctk.CTkFrame(panel_acc, fg_color="transparent")
+        fila_botones.pack(anchor="w", padx=20, pady=(0, 18))
+
+        def cargar_demo():
+            self.materiales = []
+            self.planificador = PlanificadorRutas()
+            self.rutas = []
+            self.estado_paradas = {}
+
+            p1 = PuntoRecoleccion("P001", "Centro Norte", "CDMX")
+            p2 = PuntoRecoleccion("P002", "Parque Central", "CDMX")
+
+            m1 = Plastico("Botellas PET", 15)
+            m2 = Metal("Latas de aluminio", 8)
+            m3 = Papel("Cartón", 12)
+            m4 = Electronico("Cables", 2.5)
+
+            p1.agregar_material(m1)
+            p1.agregar_material(m2)
+            p2.agregar_material(m3)
+            p2.agregar_material(m4)
+
+            self.planificador.registrar_punto(p1)
+            self.planificador.registrar_punto(p2)
+
+            self.materiales = [
+                {"objeto": m1, "descripcion": "Envases reciclables"},
+                {"objeto": m2, "descripcion": "Latas limpias"},
+                {"objeto": m3, "descripcion": "Cajas dobladas"},
+                {"objeto": m4, "descripcion": "Cableado en desuso"},
+            ]
+
+            ruta_demo = self.planificador.crear_ruta(
+                "Ruta 1", ["P001", "P002"], capacidad_max_kg=50
+            )
+            self.rutas.append(ruta_demo)
+            messagebox.showinfo(
+                "Demo cargada",
+                "Se cargaron 2 puntos, 4 materiales (37.5 kg) y 1 ruta de ejemplo."
+            )
+            self.mostrar_dashboard()
+
+        def reiniciar_datos():
+            self.materiales = []
+            self.planificador = PlanificadorRutas()
+            self.rutas = []
+            self.estado_paradas = {}
+            messagebox.showinfo(
+                "Memoria reiniciada",
+                "Se limpiaron todos los registros temporales."
+            )
+            self.mostrar_dashboard()
+
+        ctk.CTkButton(
+            fila_botones,
+            text="Cargar datos de demostración",
+            fg_color="#007A43",
+            hover_color="#005C32",
+            height=40,
+            font=("Arial", 13, "bold"),
+            command=cargar_demo
+        ).pack(side="left", padx=(0, 12))
+
+        ctk.CTkButton(
+            fila_botones,
+            text="Reiniciar datos en memoria",
+            fg_color="#DC2626",
+            hover_color="#B91C1C",
+            height=40,
+            font=("Arial", 13, "bold"),
+            command=reiniciar_datos
+        ).pack(side="left")
+        
 if __name__ == "__main__":
     app = AplicacionReciclaje()
     app.mainloop()
