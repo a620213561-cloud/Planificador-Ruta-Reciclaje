@@ -1,5 +1,9 @@
 
 import customtkinter as ctk
+try:
+    import tkintermapview
+except ImportError:
+    tkintermapview = None
 
 from reciclaje import (
     Plastico,
@@ -510,13 +514,34 @@ class AplicacionReciclaje(ctk.CTk):
         )
         self.nombre_punto.pack(pady=10)
 
-        self.ubicacion_punto = ctk.CTkEntry(
+        ctk.CTkLabel(
             self.ventana_punto,
-            placeholder_text="Ubicación (ejemplo: CDMX)",
+            text="Ubicación (Alcaldía CDMX)"
+        ).pack(pady=(5, 4))
+
+        self.ubicacion_punto = ctk.CTkOptionMenu(
+            self.ventana_punto,
+            values=[
+                "Álvaro Obregón",
+                "Azcapotzalco",
+                "Benito Juárez",
+                "Coyoacán",
+                "Cuajimalpa",
+                "Cuauhtémoc",
+                "Gustavo A. Madero",
+                "Iztacalco",
+                "Iztapalapa",
+                "Magdalena Contreras",
+                "Miguel Hidalgo",
+                "Milpa Alta",
+                "Tláhuac",
+                "Tlalpan",
+                "Venustiano Carranza",
+                "Xochimilco",
+            ],
             width=330
         )
-        self.ubicacion_punto.pack(pady=10)
-
+        self.ubicacion_punto.pack(pady=(0, 10))
         ctk.CTkButton(
             self.ventana_punto,
             text="Guardar punto",
@@ -629,6 +654,46 @@ class AplicacionReciclaje(ctk.CTk):
                 command=lambda r=ruta: self.mostrar_detalle_ruta(r)
             ).grid(row=fila, column=3, padx=12, pady=10, sticky="w")
 
+    def _coordenadas_punto(self, punto, indice):
+        zonas_cdmx = {
+            "álvaro obregón": (19.3587, -99.2033),
+            "alvaro obregon": (19.3587, -99.2033),
+            "azcapotzalco": (19.4869, -99.1859),
+            "benito juárez": (19.3719, -99.1578),
+            "benito juarez": (19.3719, -99.1578),
+            "coyoacán": (19.3467, -99.1617),
+            "coyoacan": (19.3467, -99.1617),
+            "cuajimalpa": (19.3563, -99.2997),
+            "cuauhtémoc": (19.4326, -99.1460),
+            "cuauhtemoc": (19.4326, -99.1460),
+            "gustavo a. madero": (19.4829, -99.1135),
+            "iztacalco": (19.3959, -99.0977),
+            "iztapalapa": (19.3574, -99.0671),
+            "magdalena contreras": (19.3055, -99.2412),
+            "miguel hidalgo": (19.4326, -99.2030),
+            "milpa alta": (19.1915, -99.0230),
+            "tláhuac": (19.2869, -99.0050),
+            "tlahuac": (19.2869, -99.0050),
+            "tlalpan": (19.2951, -99.1621),
+            "venustiano carranza": (19.4195, -99.1136),
+            "xochimilco": (19.2635, -99.1048),
+            "centro norte": (19.4830, -99.1460),
+            "parque central": (19.4360, -99.1440),
+            "san rafael": (19.4375, -99.1620),
+            "polanco": (19.4335, -99.1930),
+            "lagunilla": (19.4426, -99.1361),
+            "universidad": (19.3322, -99.1871),
+            "roma": (19.4194, -99.1627),
+            "condesa": (19.4111, -99.1743),
+        }
+        
+        texto = f"{punto.nombre} {punto.ubicacion}".lower()
+        for clave, coords in zonas_cdmx.items():
+            if clave in texto:
+                return coords
+        # Respaldo distribuido en CDMX si es un nombre distinto
+        return (19.4326 + (indice - 1) * 0.015, -99.1332 - (indice - 1) * 0.012)
+
     def mostrar_detalle_ruta(self, ruta):
         if not hasattr(self, "estado_paradas"):
             self.estado_paradas = {}
@@ -667,50 +732,59 @@ class AplicacionReciclaje(ctk.CTk):
             text=info,
             font=("Arial", 15),
             text_color="#087A53"
-        ).pack(anchor="w", pady=(5, 20))
+        ).pack(anchor="w", pady=(5, 15))
+
+        # Contenedor en dos columnas: paradas a la izquierda, mapa a la derecha
+        cuerpo = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        cuerpo.pack(fill="both", expand=True)
+        cuerpo.grid_columnconfigure(0, weight=1)
+        cuerpo.grid_columnconfigure(1, weight=1)
+        cuerpo.grid_rowconfigure(0, weight=1)
 
         lista = ctk.CTkScrollableFrame(
-            self.contenido,
+            cuerpo,
             fg_color="white",
             corner_radius=12
         )
-        lista.pack(fill="both", expand=True)
+        lista.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 
+        coordenadas = []
         for indice, punto in enumerate(ruta.puntos, start=1):
+            coordenadas.append(self._coordenadas_punto(punto, indice))
             clave = (ruta.nombre, punto.codigo)
             completado = self.estado_paradas.get(clave, False)
 
             fila = ctk.CTkFrame(lista, fg_color="#F8FAFC", corner_radius=10)
-            fila.pack(fill="x", padx=15, pady=8)
+            fila.pack(fill="x", padx=10, pady=8)
 
             ctk.CTkLabel(
                 fila,
                 text=str(indice),
-                width=34,
-                height=34,
-                corner_radius=17,
+                width=30,
+                height=30,
+                corner_radius=15,
                 fg_color="#007A43",
                 text_color="white",
-                font=("Arial", 14, "bold")
-            ).pack(side="left", padx=15, pady=15)
+                font=("Arial", 13, "bold")
+            ).pack(side="left", padx=10, pady=12)
 
             tipos = sorted(set(m.tipo_material() for m in punto.materiales))
-            resumen_mat = ", ".join(tipos) if tipos else "Sin materiales asignados"
+            resumen_mat = ", ".join(tipos) if tipos else "Sin materiales"
 
             texto_frame = ctk.CTkFrame(fila, fg_color="transparent")
-            texto_frame.pack(side="left", fill="x", expand=True, pady=10)
+            texto_frame.pack(side="left", fill="x", expand=True, pady=8)
 
             ctk.CTkLabel(
                 texto_frame,
-                text=f"{punto.codigo} - {punto.nombre} ({punto.ubicacion})",
-                font=("Arial", 15, "bold"),
+                text=f"{punto.codigo} - {punto.nombre}",
+                font=("Arial", 14, "bold"),
                 text_color="#10201B"
             ).pack(anchor="w")
 
             ctk.CTkLabel(
                 texto_frame,
-                text=f"Recolectar: {resumen_mat}  •  {punto.cantidad_total_kg():g} kg",
-                font=("Arial", 13),
+                text=f"{resumen_mat} • {punto.cantidad_total_kg():g} kg",
+                font=("Arial", 12),
                 text_color="#64748B"
             ).pack(anchor="w")
 
@@ -721,14 +795,59 @@ class AplicacionReciclaje(ctk.CTk):
             ctk.CTkButton(
                 fila,
                 text="Completado" if completado else "Pendiente",
-                width=115,
-                height=32,
+                width=95,
+                height=30,
                 fg_color="#DCFCE7" if completado else "#FEF3C7",
                 hover_color="#BBF7D0" if completado else "#FDE68A",
                 text_color="#166534" if completado else "#92400E",
-                font=("Arial", 12, "bold"),
+                font=("Arial", 11, "bold"),
                 command=alternar
-            ).pack(side="right", padx=15)
+            ).pack(side="right", padx=10)
+
+        # Panel derecho: Mapa interactivo de CDMX
+        panel_mapa = ctk.CTkFrame(
+            cuerpo,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_mapa.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+
+        ctk.CTkLabel(
+            panel_mapa,
+            text="Mapa de recorrido (CDMX)",
+            font=("Arial", 15, "bold"),
+            text_color="#10201B"
+        ).pack(anchor="w", padx=15, pady=(12, 6))
+
+        if tkintermapview is not None:
+            mapa = tkintermapview.TkinterMapView(panel_mapa, corner_radius=10)
+            mapa.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+            if coordenadas:
+                lat_prom = sum(c[0] for c in coordenadas) / len(coordenadas)
+                lon_prom = sum(c[1] for c in coordenadas) / len(coordenadas)
+                mapa.set_position(lat_prom, lon_prom)
+                mapa.set_zoom(12)
+
+                for indice, (punto, (lat, lon)) in enumerate(
+                    zip(ruta.puntos, coordenadas), start=1
+                ):
+                    mapa.set_marker(lat, lon, text=f"{indice}. {punto.nombre}")
+
+                if len(coordenadas) >= 2:
+                    mapa.set_path(coordenadas, color="#007A43", width=4)
+            else:
+                mapa.set_position(19.4326, -99.1332)
+                mapa.set_zoom(11)
+        else:
+            ctk.CTkLabel(
+                panel_mapa,
+                text="Instala tkintermapview para ver el mapa interactivo.",
+                font=("Arial", 13),
+                text_color="#64748B"
+            ).pack(expand=True)
 
     def mostrar_formulario_ruta(self):
         from tkinter import messagebox
@@ -1095,7 +1214,7 @@ class AplicacionReciclaje(ctk.CTk):
             font=("Arial", 13, "bold"),
             command=reiniciar_datos
         ).pack(side="left")
-        
+
 if __name__ == "__main__":
     app = AplicacionReciclaje()
     app.mainloop()
