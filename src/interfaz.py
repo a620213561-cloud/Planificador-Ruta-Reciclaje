@@ -98,14 +98,14 @@ class AplicacionReciclaje(ctk.CTk):
         self.mostrar_login()
 
     def mostrar_dashboard(self):
-                # Limpiar el contenido anterior
+        # Limpiar el contenido anterior
         for elemento in self.contenido.winfo_children():
             elemento.destroy()
 
         self.titulo = ctk.CTkLabel(
             self.contenido,
             text="Dashboard",
-            font=("Arial", 32, "bold"),
+            font=("Arial", 30, "bold"),
             text_color="#10201B"
         )
         self.titulo.pack(anchor="w")
@@ -113,20 +113,18 @@ class AplicacionReciclaje(ctk.CTk):
         self.subtitulo = ctk.CTkLabel(
             self.contenido,
             text="Resumen general del sistema",
-            font=("Arial", 16),
+            font=("Arial", 15),
             text_color="#64748B"
         )
-        self.subtitulo.pack(anchor="w", pady=(5, 25))
+        self.subtitulo.pack(anchor="w", pady=(2, 15))
 
         # Contenedor de tarjetas de estadísticas
         self.tarjetas = ctk.CTkFrame(
             self.contenido,
             fg_color="transparent"
         )
-        self.tarjetas.pack(fill="x", pady=(10, 20))
+        self.tarjetas.pack(fill="x", pady=(0, 15))
 
-       
-        # Calcular estadísticas usando los objetos del dominio POO
         total_kg = sum(m["objeto"].cantidad_kg for m in self.materiales)
         tipos_registrados = len(
             set(m["objeto"].tipo_material() for m in self.materiales)
@@ -139,7 +137,6 @@ class AplicacionReciclaje(ctk.CTk):
             ("📦 Tipos de materiales", str(tipos_registrados), "#F1E8FF")
         ]
 
-
         for columna, (nombre, valor, color) in enumerate(estadisticas):
             tarjeta = ctk.CTkFrame(
                 self.tarjetas,
@@ -148,12 +145,7 @@ class AplicacionReciclaje(ctk.CTk):
                 border_width=1,
                 border_color="#E2E8F0"
             )
-            tarjeta.grid(
-                row=0,
-                column=columna,
-                padx=5,
-                sticky="nsew"
-            )
+            tarjeta.grid(row=0, column=columna, padx=5, sticky="nsew")
 
             ctk.CTkLabel(
                 tarjeta,
@@ -161,16 +153,212 @@ class AplicacionReciclaje(ctk.CTk):
                 font=("Arial", 12),
                 text_color="#475569",
                 wraplength=150
-            ).pack(padx=12, pady=(20, 8))
+            ).pack(padx=12, pady=(14, 4))
 
             ctk.CTkLabel(
                 tarjeta,
                 text=valor,
-                font=("Arial", 27, "bold"),
+                font=("Arial", 25, "bold"),
                 text_color="#087A53"
-            ).pack(padx=12, pady=(0, 20))
+            ).pack(padx=12, pady=(0, 14))
 
             self.tarjetas.grid_columnconfigure(columna, weight=1)
+
+        # Sección inferior en dos columnas (Mapa + Resúmenes)
+        inferior = ctk.CTkFrame(self.contenido, fg_color="transparent")
+        inferior.pack(fill="both", expand=True)
+        inferior.grid_columnconfigure(0, weight=3)
+        inferior.grid_columnconfigure(1, weight=2)
+        inferior.grid_rowconfigure(0, weight=1)
+
+        # Panel izquierdo: Mapa de la última ruta creada
+        panel_mapa = ctk.CTkFrame(
+            inferior,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        panel_mapa.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+
+        enc_mapa = ctk.CTkFrame(panel_mapa, fg_color="transparent")
+        enc_mapa.pack(fill="x", padx=15, pady=(12, 6))
+
+        titulo_mapa = (
+            f"Última ruta: {self.rutas[-1].nombre} ({self.rutas[-1].cantidad_total_kg():g} kg)"
+            if self.rutas
+            else "Última ruta creada (CDMX)"
+        )
+        ctk.CTkLabel(
+            enc_mapa,
+            text=titulo_mapa,
+            font=("Arial", 15, "bold"),
+            text_color="#10201B"
+        ).pack(side="left")
+
+        if tkintermapview is not None:
+            mapa = tkintermapview.TkinterMapView(panel_mapa, corner_radius=10)
+            mapa.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+            if self.rutas and self.rutas[-1].puntos:
+                ultima = self.rutas[-1]
+                coords = [
+                    self._coordenadas_punto(p, i)
+                    for i, p in enumerate(ultima.puntos, start=1)
+                ]
+                lat_p = sum(c[0] for c in coords) / len(coords)
+                lon_p = sum(c[1] for c in coords) / len(coords)
+                mapa.set_position(lat_p, lon_p)
+                mapa.set_zoom(12)
+
+                for i, (punto, (lat, lon)) in enumerate(
+                    zip(ultima.puntos, coords), start=1
+                ):
+                    mapa.set_marker(lat, lon, text=f"{i}. {punto.nombre}")
+
+                if len(coords) >= 2:
+                    mapa.set_path(coords, color="#007A43", width=4)
+            else:
+                mapa.set_position(19.4326, -99.1332)
+                mapa.set_zoom(11)
+        else:
+            ctk.CTkLabel(
+                panel_mapa,
+                text="Mapa interactivo disponible con tkintermapview.",
+                font=("Arial", 13),
+                text_color="#64748B"
+            ).pack(expand=True)
+
+        # Panel derecho: Rutas recientes y Puntos recientes
+        panel_der = ctk.CTkFrame(inferior, fg_color="transparent")
+        panel_der.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
+        panel_der.grid_rowconfigure(0, weight=1)
+        panel_der.grid_rowconfigure(1, weight=1)
+        panel_der.grid_columnconfigure(0, weight=1)
+
+        # Tarjeta superior derecha: Rutas recientes
+        card_rutas = ctk.CTkFrame(
+            panel_der,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        card_rutas.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+
+        hdr_r = ctk.CTkFrame(card_rutas, fg_color="transparent")
+        hdr_r.pack(fill="x", padx=15, pady=(12, 6))
+
+        ctk.CTkLabel(
+            hdr_r,
+            text="Rutas recientes",
+            font=("Arial", 15, "bold"),
+            text_color="#10201B"
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            hdr_r,
+            text="Ver todas →",
+            width=80,
+            height=24,
+            fg_color="transparent",
+            hover_color="#E1F8EC",
+            text_color="#007A43",
+            font=("Arial", 12, "bold"),
+            command=self.mostrar_rutas
+        ).pack(side="right")
+
+        if not self.rutas:
+            ctk.CTkLabel(
+                card_rutas,
+                text="Aún no hay rutas. Crea una o carga la demo en Configuración.",
+                font=("Arial", 12),
+                text_color="#64748B",
+                wraplength=260,
+                justify="left"
+            ).pack(anchor="w", padx=15, pady=8)
+        else:
+            for ruta in self.rutas[-3:]:
+                fila_r = ctk.CTkFrame(card_rutas, fg_color="#F8FAFC", corner_radius=8)
+                fila_r.pack(fill="x", padx=12, pady=4)
+
+                ctk.CTkLabel(
+                    fila_r,
+                    text=f"{ruta.nombre}  •  {len(ruta.puntos)} pts  •  {ruta.cantidad_total_kg():g} kg",
+                    font=("Arial", 12),
+                    text_color="#334155"
+                ).pack(side="left", padx=10, pady=6)
+
+                ctk.CTkButton(
+                    fila_r,
+                    text="Ver",
+                    width=48,
+                    height=24,
+                    fg_color="#E1F8EC",
+                    hover_color="#C6F0DA",
+                    text_color="#087A53",
+                    font=("Arial", 11, "bold"),
+                    command=lambda r=ruta: self.mostrar_detalle_ruta(r)
+                ).pack(side="right", padx=8, pady=5)
+
+        # Tarjeta inferior derecha: Puntos recientes
+        card_puntos = ctk.CTkFrame(
+            panel_der,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#E2E8F0"
+        )
+        card_puntos.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+
+        hdr_p = ctk.CTkFrame(card_puntos, fg_color="transparent")
+        hdr_p.pack(fill="x", padx=15, pady=(12, 6))
+
+        ctk.CTkLabel(
+            hdr_p,
+            text="Puntos recientes",
+            font=("Arial", 15, "bold"),
+            text_color="#10201B"
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            hdr_p,
+            text="Ver todos →",
+            width=80,
+            height=24,
+            fg_color="transparent",
+            hover_color="#E1F8EC",
+            text_color="#007A43",
+            font=("Arial", 12, "bold"),
+            command=self.mostrar_puntos
+        ).pack(side="right")
+
+        puntos_lista = list(self.planificador.puntos.values())
+        if not puntos_lista:
+            ctk.CTkLabel(
+                card_puntos,
+                text="Aún no hay puntos registrados.",
+                font=("Arial", 12),
+                text_color="#64748B"
+            ).pack(anchor="w", padx=15, pady=8)
+        else:
+            for punto in puntos_lista[-3:]:
+                fila_p = ctk.CTkFrame(card_puntos, fg_color="#F8FAFC", corner_radius=8)
+                fila_p.pack(fill="x", padx=12, pady=4)
+
+                ctk.CTkLabel(
+                    fila_p,
+                    text=f"{punto.codigo} - {punto.nombre} ({punto.ubicacion})",
+                    font=("Arial", 12),
+                    text_color="#334155"
+                ).pack(side="left", padx=10, pady=6)
+
+                ctk.CTkLabel(
+                    fila_p,
+                    text=f"{punto.cantidad_total_kg():g} kg",
+                    font=("Arial", 12, "bold"),
+                    text_color="#087A53"
+                ).pack(side="right", padx=10, pady=6)
 
     def mostrar_puntos(self):
         for elemento in self.contenido.winfo_children():
@@ -481,9 +669,12 @@ class AplicacionReciclaje(ctk.CTk):
             codigo_punto = punto_sel.split(" - ")[0]
             self.planificador.puntos[codigo_punto].agregar_material(material_obj)
 
+        from datetime import datetime
+
         self.materiales.append({
             "objeto": material_obj,
-            "descripcion": descripcion
+            "descripcion": descripcion,
+            "fecha": datetime.now().strftime("%d/%m/%Y %H:%M")
         })
         self.ventana_material.destroy()
         self.abrir_seccion("Materiales")
@@ -1223,6 +1414,8 @@ class AplicacionReciclaje(ctk.CTk):
 
 
     def mostrar_materiales(self, filtro="Todos"):
+        from datetime import datetime
+
         for elemento in self.contenido.winfo_children():
             elemento.destroy()
 
@@ -1275,7 +1468,7 @@ class AplicacionReciclaje(ctk.CTk):
             command=self.mostrar_formulario_material
         ).pack(side="right")
 
-        # Tabla filtrada
+        # Tabla filtrada con fecha/hora y acciones
         tabla = ctk.CTkFrame(
             self.contenido,
             fg_color="white",
@@ -1283,14 +1476,17 @@ class AplicacionReciclaje(ctk.CTk):
         )
         tabla.pack(fill="x", pady=(8, 10))
 
-        encabezados = ["Tipo", "Nombre", "Cantidad (kg)", "Descripción"]
+        encabezados = [
+            "Tipo", "Nombre", "Cantidad (kg)",
+            "Descripción", "Última actualización", "Acciones"
+        ]
         for columna, texto in enumerate(encabezados):
             ctk.CTkLabel(
                 tabla,
                 text=texto,
                 font=("Arial", 13, "bold"),
                 text_color="#10201B"
-            ).grid(row=0, column=columna, padx=12, pady=15, sticky="w")
+            ).grid(row=0, column=columna, padx=10, pady=15, sticky="w")
             tabla.grid_columnconfigure(columna, weight=1)
 
         filtrados = [
@@ -1298,13 +1494,18 @@ class AplicacionReciclaje(ctk.CTk):
             if filtro == "Todos" or m["objeto"].tipo_material() == filtro
         ]
 
+        ahora = datetime.now().strftime("%d/%m/%Y %H:%M")
         for fila, material in enumerate(filtrados, start=1):
             obj = material["objeto"]
+            if "fecha" not in material:
+                material["fecha"] = ahora
+
             datos = [
                 obj.tipo_material(),
                 obj.nombre,
                 f"{obj.cantidad_kg:g} kg",
-                material["descripcion"]
+                material["descripcion"],
+                material["fecha"]
             ]
             for columna, valor in enumerate(datos):
                 ctk.CTkLabel(
@@ -1312,8 +1513,116 @@ class AplicacionReciclaje(ctk.CTk):
                     text=valor,
                     font=("Arial", 12),
                     text_color="#475569",
-                    wraplength=180
-                ).grid(row=fila, column=columna, padx=12, pady=10, sticky="w")  
+                    wraplength=150
+                ).grid(row=fila, column=columna, padx=10, pady=10, sticky="w")
+
+            acciones = ctk.CTkFrame(tabla, fg_color="transparent")
+            acciones.grid(row=fila, column=5, padx=10, pady=8, sticky="w")
+
+            ctk.CTkButton(
+                acciones,
+                text="✏️",
+                width=34,
+                height=30,
+                fg_color="#E2E8F0",
+                hover_color="#CBD5E1",
+                text_color="#1E293B",
+                command=lambda m=material, f=filtro: self.editar_material(m, f)
+            ).pack(side="left", padx=(0, 6))
+
+            ctk.CTkButton(
+                acciones,
+                text="🗑️",
+                width=34,
+                height=30,
+                fg_color="#FEE2E2",
+                hover_color="#FECACA",
+                text_color="#DC2626",
+                command=lambda m=material, f=filtro: self.eliminar_material(m, f)
+            ).pack(side="left")
+
+    def editar_material(self, material, filtro="Todos"):
+        from datetime import datetime
+        from tkinter import messagebox
+
+        obj = material["objeto"]
+        ventana = ctk.CTkToplevel(self)
+        ventana.title("Editar material")
+        ventana.geometry("430x400")
+        ventana.resizable(False, False)
+        ventana.grab_set()
+
+        ctk.CTkLabel(
+            ventana,
+            text=f"Editar {obj.tipo_material()}",
+            font=("Arial", 22, "bold")
+        ).pack(pady=(22, 18))
+
+        entrada_nombre = ctk.CTkEntry(ventana, width=320)
+        entrada_nombre.insert(0, obj.nombre)
+        entrada_nombre.pack(pady=8)
+
+        entrada_peso = ctk.CTkEntry(ventana, width=320)
+        entrada_peso.insert(0, str(obj.cantidad_kg))
+        entrada_peso.pack(pady=8)
+
+        entrada_desc = ctk.CTkEntry(
+            ventana,
+            placeholder_text="Descripción",
+            width=320
+        )
+        entrada_desc.insert(0, material["descripcion"])
+        entrada_desc.pack(pady=8)
+
+        def guardar_cambios():
+            nuevo_nombre = entrada_nombre.get().strip()
+            peso_txt = entrada_peso.get().strip()
+            nueva_desc = entrada_desc.get().strip()
+
+            try:
+                nuevo_peso = float(peso_txt.replace(",", "."))
+                if nuevo_peso <= 0:
+                    raise ValueError("El peso debe ser mayor que cero.")
+                obj.nombre = nuevo_nombre
+                obj.cantidad_kg = nuevo_peso
+            except (ValueError, TypeError) as error:
+                messagebox.showerror("Error", str(error))
+                return
+
+            material["descripcion"] = nueva_desc
+            material["fecha"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+            ventana.destroy()
+            self.mostrar_materiales(filtro)
+
+        ctk.CTkButton(
+            ventana,
+            text="Guardar cambios",
+            fg_color="#007A43",
+            hover_color="#005C32",
+            width=320,
+            height=42,
+            command=guardar_cambios
+        ).pack(pady=22)
+
+    def eliminar_material(self, material, filtro="Todos"):
+        from tkinter import messagebox
+
+        obj = material["objeto"]
+        confirmar = messagebox.askyesno(
+            "Eliminar material",
+            f"¿Seguro que deseas eliminar '{obj.nombre}' ({obj.cantidad_kg:g} kg)?"
+        )
+        if not confirmar:
+            return
+
+        if material in self.materiales:
+            self.materiales.remove(material)
+
+        for punto in self.planificador.puntos.values():
+            if obj in punto._materiales:
+                punto._materiales.remove(obj)
+
+        self.mostrar_materiales(filtro)
 
 
     def mostrar_login(self):
